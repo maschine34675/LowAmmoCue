@@ -12,6 +12,7 @@
     <EmbeddedResource Include="..\local-test\lowammo.wav" LogicalName="LowAmmoCue.Audio.lowammo.wav" />
     <Compile Include="..\src\CuePolicy.cs" Link="Production\CuePolicy.cs" />
     <Compile Include="..\src\PcmWave.cs" Link="Production\PcmWave.cs" />
+    <Compile Include="..\src\GameObjects.cs" Link="Production\GameObjects.cs" />
     <Compile Include="..\src\ShotObserver.cs" Link="Production\ShotObserver.cs" />
     <Compile Include="..\src\SoundFiles.cs" Link="Production\SoundFiles.cs" />
     <Compile Include="..\src\Diagnostics.cs" Link="Production\Diagnostics.cs" />

@@ -1,14 +1,14 @@
 # LowAmmoCue
 
-Version **1.0.0**, local client build for **SPT 4.1.5**.
+Version **2.0.0** is for **SPT 5.0** and does not run on older versions. For SPT 4.1 use version 1.0.0, for SPT 4.0 version 0.9.0. The source still builds for SPT 4.1 too; only the SPT 5.0 build is released.
 
 Adds a short metallic click to the final shots of your held firearm. It uses the same sound for all supported weapons. The cue is local to you; it creates no AI hearing event and does not change ammunition, damage, firing, reloads, or malfunctions.
 
 Clicks get louder as ammunition runs out: the first warning click uses 35% of your configured volume, rising evenly to 100% on the last shot. If the warning covers just one shot, it uses 100%. Reloads and weapon switches immediately follow the current ammunition count.
 
-## Local installation
+## Installation
 
-Builds install to `D:\SPT41\BepInEx\plugins\LowAmmoCue\` by default. Restart the game after installing the DLL. A server restart is unnecessary.
+Extract the release ZIP over your SPT folder; it contains the single file `BepInEx/plugins/maschine-LowAmmoCue.dll`. Restart the game afterwards. A server restart is unnecessary.
 
 ## Settings (F12 → maschine-LowAmmoCue)
 
@@ -18,7 +18,7 @@ Builds install to `D:\SPT41\BepInEx\plugins\LowAmmoCue\` by default. Restart the
 | Warning Mode | Percentage | Percentage of weapon capacity or fixed final-shot count. |
 | Warning Threshold (%) | 20 | Last 20% of total capacity, rounded down with a minimum of one shot. |
 | Warning Shots (rounds) | 5 | Final five shots when using Rounds mode; displayed as a round count. |
-| Maximum Click Volume | 35% | Maximum volume per click on the last shot, additionally controlled by the game's master volume. Existing saved volume values are retained. |
+| Maximum Click Volume | 55% | Maximum volume per click on the last shot, additionally controlled by the game's master volume. Existing saved volume values are retained. |
 | Enable Debug Logging | false | Enable mod diagnostic logs and reveal the two diagnostic controls below. |
 | Test Click at Maximum Volume | false | Visible and active only with debug enabled. Play one click at the configured maximum volume; resets automatically. |
 | Reload Click Sound | false | Visible and active only with debug enabled. Recheck the override and embedded default immediately; resets automatically. |
@@ -43,9 +43,11 @@ For those six warning shots, the volume factors are **35%, 48%, 61%, 74%, 87%, 1
 
 ## Build and checks
 
+The SPT 5.0 build is `Spt50\LowAmmoCue50.csproj`: it needs the .NET 10 SDK, gets its references from NuGet and installs only with `-p:Deploy50=true`. The commands below are for the SPT 4.1 build, which installs to `D:\SPT41\BepInEx\plugins\LowAmmoCue\` by default.
+
 Requires a .NET SDK and the local SPT 4.1 game assemblies. Data checks target .NET 10; the real-Harmony hook harness uses the installed .NET Framework 4.8 runtime/developer pack. The game's Mono-targeted Harmony cannot initialize under .NET 10.
 
-Provide the original recording as `local-test/lowammo.wav` before building. The source file is intentionally ignored by Git. Both the plugin and test assembly embed it; the build checks verify the actual production DLL resource against the original hash. Current output is under `artifacts/local-embedded/` and contains the DLL and rights/provenance documents, with no separate WAV. This local build is not a cleared public-release package.
+Provide the original recording as `local-test/lowammo.wav` before building. The source file is intentionally ignored by Git. Both the plugin and test assembly embed it; the build checks verify the actual production DLL resource against the original hash. Current output is under `artifacts/local-embedded/` and contains the DLL and its documents, with no separate WAV. This local build is not a cleared public-release package.
 
 ```powershell
 node tools/verify-behavior.mjs
@@ -54,14 +56,14 @@ node tools/verify-build.mjs
 node tools/verify-deployment.mjs
 ```
 
-Use `-p:DeployOnBuild=false` for a build that only stages locally. Override `-p:SptRoot=D:\SPT41` for a different installation. Offline source checks do not certify Unity/Harmony runtime behavior or audible quality. See [TESTING.md](TESTING.md) for the listening checklist and [REVIEW.md](REVIEW.md) for the vanilla hook evidence.
+`verify-build.mjs` and `verify-deployment.mjs` also need the provenance files of the recording, which are not part of the public repository; the other two commands work without them. Use `-p:DeployOnBuild=false` for a build that only stages locally. Override `-p:SptRoot=D:\SPT41` for a different installation. Offline source checks do not certify Unity/Harmony runtime behavior or audible quality.
 
 ## Optional external sound override
 
 The original CS click works without additional files. To replace it, place a compatible **lowammo.wav directly beside the plugin DLL**:
 
 ```text
-BepInEx/plugins/LowAmmoCue/
+BepInEx/plugins/
   maschine-LowAmmoCue.dll
   lowammo.wav          <- optional replacement; not required
 ```

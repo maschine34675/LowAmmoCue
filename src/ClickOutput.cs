@@ -16,7 +16,7 @@ internal sealed class ClickOutput : IDisposable
         var host = Singleton<GUISounds>.Instantiated ? Singleton<GUISounds>.Instance : null;
         if (host == null || !host.isActiveAndEnabled || !host.gameObject.activeInHierarchy || host.MasterMixer == null)
             throw new InvalidOperationException("Game audio mixer is not ready.");
-        if (_source == null || !ReferenceEquals(host, _host) || !ReferenceEquals(host.MasterMixer, _mixer)
+        if (_source == null || !GameObjects.Same(host, _host) || !GameObjects.Same(host.MasterMixer, _mixer)
             || _source.outputAudioMixerGroup == null)
         {
             Dispose();
@@ -24,7 +24,7 @@ internal sealed class ClickOutput : IDisposable
             foreach (var candidate in host.MasterMixer.FindMatchingGroups("Master"))
             {
                 if (candidate == null || candidate.name != "Master") continue;
-                if (master != null || !ReferenceEquals(candidate.audioMixer, host.MasterMixer))
+                if (master != null || !GameObjects.Same(candidate.audioMixer, host.MasterMixer))
                     throw new InvalidOperationException("Game Master mixer group is ambiguous.");
                 master = candidate;
             }
@@ -52,7 +52,7 @@ internal sealed class ClickOutput : IDisposable
         if (_source == null) return;
         var host = Singleton<GUISounds>.Instantiated ? Singleton<GUISounds>.Instance : null;
         if (!enabled || host == null || !host.isActiveAndEnabled || !host.gameObject.activeInHierarchy
-            || !ReferenceEquals(host, _host) || !ReferenceEquals(host.MasterMixer, _mixer)
+            || !GameObjects.Same(host, _host) || !GameObjects.Same(host.MasterMixer, _mixer)
             || _source.outputAudioMixerGroup == null)
         { Dispose(); return; }
         _source.volume = CuePolicy.Volume(volume);

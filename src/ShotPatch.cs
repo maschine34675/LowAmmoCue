@@ -4,6 +4,9 @@ using EFT;
 using EFT.InventoryLogic;
 using HarmonyLib;
 using UnityEngine;
+#if SPT50
+using SPTushonka.Reflection.Patching;
+#endif
 
 namespace LowAmmoCue;
 

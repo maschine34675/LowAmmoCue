@@ -1,8 +1,15 @@
 using System;
 using System.IO;
 using BepInEx;
+#if SPT50
+using BepInEx.Unity.IL2CPP;
+#else
 using BepInEx.Bootstrap;
+#endif
 using BepInEx.Configuration;
+#if SPT50
+using BepInEx.Logging;
+#endif
 using Comfort.Common;
 using EFT;
 using EFT.InventoryLogic;
@@ -12,16 +19,23 @@ using UnityEngine;
 namespace LowAmmoCue;
 
 [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
+#if SPT50
+[BepInDependency("com.sptushonka.core", ">=5.0.0")]
+public sealed class Plugin : BasePlugin
+#else
 public sealed class Plugin : BaseUnityPlugin
+#endif
 {
     public const string PluginGuid = "com.maschine.LowAmmoCue";
     public const string PluginName = "maschine-LowAmmoCue";
-    public const string PluginVersion = "1.0.0";
+    public const string PluginVersion = "2.0.0";
     internal static Plugin Instance;
     private Diagnostics _diagnostics;
     private bool _refreshConfigMenu;
     private readonly ClickOutput _output = new();
+#if !SPT50
     private Harmony _harmony;
+#endif
     private PcmWave _wave;
     private AudioClip _clip;
     private string _soundPath;
@@ -37,6 +51,20 @@ public sealed class Plugin : BaseUnityPlugin
     private ConfigEntry<WarningMode> _mode;
     private ConfigEntry<int> _percent, _rounds;
 
+#if SPT50
+    private ManualLogSource Logger => Log;
+
+    public override void Load()
+    {
+        Awake();
+        PluginDriver.Owner = this;
+        AddComponent<PluginDriver>();
+    }
+
+    internal void DriverUpdate() => Update();
+    internal void DriverDestroy() => OnDestroy();
+#endif
+
     private void Awake()
     {
         Instance = this;
@@ -48,7 +76,7 @@ public sealed class Plugin : BaseUnityPlugin
             Tagged("Warning Threshold (%)", 90, "Final percentage of total weapon capacity (magazine plus chamber). Rounded down, minimum one shot.", new AcceptableValueRange<int>(1, 100)));
         _rounds = Config.Bind("Warning", "Rounds", 5,
             Tagged("Warning Shots (rounds)", 80, "Number of final shots that click in Rounds mode.", new AcceptableValueRange<int>(1, 100)));
-        _volume = Config.Bind("Audio", "Volume", 0.35f,
+        _volume = Config.Bind("Audio", "Volume", 0.55f,
             Tagged("Maximum Click Volume", 100, "Maximum click volume on the last shot. Earlier warning clicks rise from 35% of this value. Also respects the game's master volume.", new AcceptableValueRange<float>(0f, 1f), showRangeAsPercent: true));
         _debugLog = Config.Bind("Diagnostics", "Debug logging", false,
             Tagged("Enable Debug Logging", 100, "Enable diagnostic logs and show the Test Click and Reload Click Sound controls."));
@@ -61,17 +89,25 @@ public sealed class Plugin : BaseUnityPlugin
         _testSound.Value = _reloadSound.Value = false;
         _debugLog.SettingChanged += OnDebugLoggingChanged;
         _refreshConfigMenu = true;
+#if SPT50
+        _pluginDirectory = Path.GetDirectoryName(typeof(Plugin).Assembly.Location);
+#else
         _pluginDirectory = Path.GetDirectoryName(Info.Location);
+#endif
         _soundPath = SoundFiles.EmbeddedSource;
         ReloadClip();
         AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
         try
         {
+#if SPT50
+            new LowAmmoCueShotPatch().Enable();
+#else
             var target = ShotPatch.Target ?? throw new MissingMethodException("SPT 4.1 FirearmController.InitiateShot was not found.");
             _harmony = new Harmony(PluginGuid);
             _harmony.Patch(target,
                 prefix: new HarmonyMethod(typeof(ShotPatch), nameof(ShotPatch.Prefix)),
                 postfix: new HarmonyMethod(typeof(ShotPatch), nameof(ShotPatch.Postfix)));
+#endif
             _ready = true;
             _diagnostics.Info($"{PluginName} {PluginVersion} loaded. Local shot hook active; sound={_soundPath}.");
         }
@@ -101,8 +137,8 @@ public sealed class Plugin : BaseUnityPlugin
     internal void OnShot(Player.FirearmController firearm, IWeapon weapon, ShotSnapshot snapshot)
     {
         if (!_ready || snapshot.Local == null || !_enabled.Value || CuePolicy.Volume(_volume.Value) <= 0
-            || AudioListener.pause || Time.timeScale <= 0 || !ReferenceEquals(snapshot.Local, LocalPlayer())
-            || !ReferenceEquals(snapshot.Local.HandsController, firearm) || !ReferenceEquals(firearm.Item, weapon)) return;
+            || AudioListener.pause || Time.timeScale <= 0 || !GameObjects.Same(snapshot.Local, LocalPlayer())
+            || !GameObjects.Same(snapshot.Local.HandsController, firearm) || !GameObjects.Same(firearm.Item, weapon)) return;
         ObserveLocal(snapshot.Local);
         float shotVolumeScale = CuePolicy.ShotVolumeScale(snapshot.Remaining, snapshot.Capacity, _mode.Value, _percent.Value, _rounds.Value);
         if (shotVolumeScale <= 0f) return;
@@ -112,7 +148,7 @@ public sealed class Plugin : BaseUnityPlugin
 
     private void ObserveLocal(Player local)
     {
-        if (ReferenceEquals(local, _lastLocal)) return;
+        if (GameObjects.Same(local, _lastLocal)) return;
         _output.Dispose();
         _lastLocal = local;
     }
@@ -188,7 +224,7 @@ public sealed class Plugin : BaseUnityPlugin
             _loadedSoundFilesStamp = _soundFilesStamp;
             pendingClip = null;
             _audioReset = false;
-            if (oldClip != null) Destroy(oldClip);
+            if (oldClip != null) UnityEngine.Object.Destroy(oldClip);
             _diagnostics.ClearWarnings();
             if (selected.OverrideError != null) WarnOnce("custom-sound-fallback", selected.OverrideError);
             _diagnostics.Info($"Click loaded: source={_soundPath}, {wave.Frames / (double)wave.Rate:0.000}s, {wave.Rate} Hz, channels={wave.Channels}.");
@@ -199,7 +235,7 @@ public sealed class Plugin : BaseUnityPlugin
             _retrySoundLoad = SoundFiles.RequiresRetry(ex);
             WarnOnce("sound-load", ex);
         }
-        finally { if (pendingClip != null) Destroy(pendingClip); }
+        finally { if (pendingClip != null) UnityEngine.Object.Destroy(pendingClip); }
     }
 
     private static AudioClip CreateClip(PcmWave wave)
@@ -214,7 +250,7 @@ public sealed class Plugin : BaseUnityPlugin
                 throw new InvalidOperationException("Unity PCM upload failed.");
             return clip;
         }
-        catch { if (clip != null) Destroy(clip); throw; }
+        catch { if (clip != null) UnityEngine.Object.Destroy(clip); throw; }
     }
 
     private void OnAudioConfigurationChanged(bool deviceWasChanged) => _audioReset = true;
@@ -222,7 +258,7 @@ public sealed class Plugin : BaseUnityPlugin
     {
         var clip = _clip;
         _clip = null;
-        if (clip != null) Destroy(clip);
+        if (clip != null) UnityEngine.Object.Destroy(clip);
     }
 
     internal void WarnOnce(string key, Exception ex)
@@ -241,7 +277,11 @@ public sealed class Plugin : BaseUnityPlugin
         _refreshConfigMenu = false;
         try
         {
+#if SPT50
+            if (IL2CPPChainloader.Instance.Plugins.TryGetValue("com.bepis.bepinex.configurationmanager", out var manager)
+#else
             if (Chainloader.PluginInfos.TryGetValue("com.bepis.bepinex.configurationmanager", out var manager)
+#endif
                 && manager.Instance != null)
                 AccessTools.Method(manager.Instance.GetType(), "BuildSettingList", Type.EmptyTypes)?.Invoke(manager.Instance, null);
         }
@@ -254,8 +294,11 @@ public sealed class Plugin : BaseUnityPlugin
         if (ReferenceEquals(Instance, this)) Instance = null;
         AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
         if (_debugLog != null) _debugLog.SettingChanged -= OnDebugLoggingChanged;
+#if SPT50
+#else
         try { _harmony?.UnpatchSelf(); }
         finally
+#endif
         {
             try { _output.Dispose(); }
             finally { DestroyClip(); _wave = null; _lastLocal = null; }

@@ -8,7 +8,7 @@ using LowAmmoCue;
 if (args.Length == 2 && args[0] == "--inspect-binary")
 {
     var identity = AssemblyName.GetAssemblyName(args[1]);
-    if (identity.Name != "maschine-LowAmmoCue" || identity.Version != new Version(1, 0, 0, 0))
+    if (identity.Name != "maschine-LowAmmoCue" || identity.Version != new Version(2, 0, 0, 0))
         throw new Exception("Unexpected compiled plugin identity/version.");
     var assembly = Assembly.LoadFile(Path.GetFullPath(args[1]));
     if (!assembly.GetManifestResourceNames().SequenceEqual(new[] { SoundFiles.EmbeddedResourceName }))

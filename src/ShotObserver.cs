@@ -19,9 +19,9 @@ internal static class ShotObserver
     {
         remaining = capacity = 0;
         if (local == null || firearm == null || local.IsAI || !local.IsYourPlayer || local.HealthController?.IsAlive != true
-            || !ReferenceEquals(local.HandsController, firearm) || firedWeapon == null
+            || !GameObjects.Same(local.HandsController, firearm) || firedWeapon == null
             || firedWeapon.IsUnderbarrelWeapon || firedWeapon is not Weapon weapon
-            || !ReferenceEquals(firearm.Item, weapon) || weapon.IsGrenadeLauncher
+            || !GameObjects.Same(firearm.Item, weapon) || weapon.IsGrenadeLauncher
             || weapon.IsOneOff || weapon.IsStationaryWeapon) return false;
         var magazine = weapon.GetCurrentMagazine();
         remaining = (magazine?.Count ?? 0) + weapon.ChamberAmmoCount;
